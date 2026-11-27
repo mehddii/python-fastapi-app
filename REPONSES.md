@@ -33,3 +33,5 @@ Deux raisons d'utiliser `max-parallel` en entreprise sont :
 
 1. limiter le nombre de runners simultanés afin de maîtriser les quotas, la capacité disponible et les coûts ;
 2. éviter de surcharger des ressources partagées, comme une base de données de test ou une API soumise à des limites de débit.
+
+Lors de l'exécution finale du commit `221e81b`, l'interface a montré exactement deux jobs en cours pendant que les suivants restaient en attente. Les six jobs se sont ensuite terminés avec succès en 1 min 39 s.
