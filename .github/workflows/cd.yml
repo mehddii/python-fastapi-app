@@ -87,3 +87,61 @@ jobs:
 
       - name: Apply reviewed plan
         run: terraform apply -auto-approve -input=false tfplan
+
+  k8s-deploy:
+    name: Kubernetes - Deploy & Verify
+    needs: [docker-build-push, terraform-infra]
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      NAMESPACE: ${{ vars.OPENSHIFT_NAMESPACE }}
+    steps:
+      - name: Checkout tested commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+
+      - name: Configure cluster access
+        run: |
+          mkdir -p "$HOME/.kube"
+          printf '%s' "${{ secrets.KUBECONFIG_CONTENT }}" > "$HOME/.kube/config"
+          chmod 600 "$HOME/.kube/config"
+          test -s "$HOME/.kube/config"
+          kubectl config current-context
+
+      - name: Apply Kubernetes manifests
+        run: kubectl apply -n "$NAMESPACE" -f k8s/
+
+      - name: Deploy immutable image
+        run: |
+          kubectl set image deployment/fastapi-deployment \
+            fastapi=${{ secrets.DOCKERHUB_USERNAME }}/fastapi-app:${{ needs.docker-build-push.outputs.image_tag }} \
+            -n "$NAMESPACE"
+
+      - name: Wait for successful rollout
+        run: |
+          kubectl rollout status deployment/fastapi-deployment \
+            -n "$NAMESPACE" --timeout=180s
+
+      - name: Smoke test through the Service
+        run: |
+          kubectl get deployment,pods,service,route -n "$NAMESPACE"
+          kubectl port-forward service/fastapi-service 8080:80 \
+            -n "$NAMESPACE" >/tmp/port-forward.log 2>&1 &
+          PF_PID=$!
+          trap 'kill "$PF_PID" 2>/dev/null || true' EXIT
+          sleep 5
+          curl --fail --retry 5 --retry-delay 2 http://localhost:8080/health
+
+      - name: Publish application URL
+        run: |
+          HOST=$(kubectl get route fastapi-route -n "$NAMESPACE" -o jsonpath='{.spec.host}')
+          echo "Application: https://$HOST"
+          echo "## Deployed application" >> "$GITHUB_STEP_SUMMARY"
+          echo "https://$HOST" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Roll back failed deployment
+        if: failure()
+        run: |
+          kubectl rollout undo deployment/fastapi-deployment \
+            -n "$NAMESPACE" || true
