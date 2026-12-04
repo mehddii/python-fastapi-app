@@ -55,6 +55,8 @@ and Kubernetes manifests. After a successful CI run, the CD workflow publishes a
 immutable image, applies the OpenShift configuration, deploys the API, and verifies its
 health. See `.github/workflows/ci.yml` and `.github/workflows/cd.yml`.
 
+Live application: <https://fastapi-route-mehdi7bs-dev.apps.rm3.7wse.p1.openshiftapps.com>
+
 ## License
 
 MIT. See [LICENSE](./LICENSE).

@@ -88,4 +88,50 @@ Si aucun nouveau pod ne devient prêt avant le délai, `kubectl rollout status` 
 
 ## Preuves d'exécution
 
-Les valeurs du déploiement OpenShift, le tableau avant/après et les liens des runs seront ajoutés ici après l'exécution complète du pipeline.
+### Liens
+
+- Branche de remise : <https://github.com/mehddii/python-fastapi-app/tree/feature/tp-cd>
+- Application OpenShift : <https://fastapi-route-mehdi7bs-dev.apps.rm3.7wse.p1.openshiftapps.com>
+- Documentation Swagger : <https://fastapi-route-mehdi7bs-dev.apps.rm3.7wse.p1.openshiftapps.com/docs>
+
+### Déploiement initial et évolution
+
+| Vérification | Avant | Après |
+| --- | --- | --- |
+| Commit/image | `2f0bed5` / `mehdifft/fastapi-app:2f0bed5` | `40f18f3` / `mehdifft/fastapi-app:40f18f3` |
+| Réponse `GET /` | `{"message":"the server is now active"}` | `{"message":"Bonjour de Mahdi - version 2"}` |
+| Santé | `{"ok":true}` | `{"ok":true}` |
+| Pods prêts | 2/2 | 2/2 |
+| Titre OpenAPI | `fastapi-starter` | `api-Mahdi` |
+
+L'endpoint ajouté renvoie aussi :
+
+```json
+{"medicines":[{"name":"Paracetamol","use":"pain and fever"},{"name":"Ibuprofen","use":"pain and inflammation"}]}
+```
+
+### Exécutions GitHub Actions vérifiées par SHA
+
+| Étape | CI | CD | Résultat attendu et observé |
+| --- | --- | --- | --- |
+| CI à quatre jobs (`df94fd0`) | [run 47393410867](https://github.com/mehddii/python-fastapi-app/actions/runs/47393410867) | — | Verte |
+| Images immuables (`e432b70`) | [run 47395949521](https://github.com/mehddii/python-fastapi-app/actions/runs/47395949521) | [run 47396101477](https://github.com/mehddii/python-fastapi-app/actions/runs/47396101477) | Vertes |
+| Terraform persistant (`4288fbd`) | [run 47406854739](https://github.com/mehddii/python-fastapi-app/actions/runs/47406854739) | [run 47407029297](https://github.com/mehddii/python-fastapi-app/actions/runs/47407029297) | Vertes |
+| Premier déploiement (`2f0bed5`) | [run 47407414185](https://github.com/mehddii/python-fastapi-app/actions/runs/47407414185) | [run 47407563122](https://github.com/mehddii/python-fastapi-app/actions/runs/47407563122) | Vertes, route et smoke test valides |
+| Endpoint medicine (`fbd37f4`) | [run 47408622658](https://github.com/mehddii/python-fastapi-app/actions/runs/47408622658) | [run 47408794670](https://github.com/mehddii/python-fastapi-app/actions/runs/47408794670) | Vertes, endpoint vérifié |
+| Réponses Q1–Q21 (`6b0b0f4`) | [run 47409764888](https://github.com/mehddii/python-fastapi-app/actions/runs/47409764888) | [run 47409937996](https://github.com/mehddii/python-fastapi-app/actions/runs/47409937996) | Vertes |
+| Test volontairement obsolète (`99cd81b`) | [run 47410565082](https://github.com/mehddii/python-fastapi-app/actions/runs/47410565082) | [run 47410625063](https://github.com/mehddii/python-fastapi-app/actions/runs/47410625063) | CI rouge : 1 échec/18 succès ; CD ignoré |
+| Test corrigé (`923ebf1`) | [run 47411131310](https://github.com/mehddii/python-fastapi-app/actions/runs/47411131310) | [run 47411319781](https://github.com/mehddii/python-fastapi-app/actions/runs/47411319781) | Vertes, nouvelle réponse déployée |
+| Changement Terraform (`eb2bea2`) | [run 47412394723](https://github.com/mehddii/python-fastapi-app/actions/runs/47412394723) | [run 47412528034](https://github.com/mehddii/python-fastapi-app/actions/runs/47412528034) | `0 add, 1 change, 0 destroy` |
+| Panne contrôlée (`e61ab76`) | [run 47413458099](https://github.com/mehddii/python-fastapi-app/actions/runs/47413458099) | [run 47413591088](https://github.com/mehddii/python-fastapi-app/actions/runs/47413591088) | CI verte, rollout rouge, rollback exécuté |
+| Revert (`40f18f3`) | [run 47415142486](https://github.com/mehddii/python-fastapi-app/actions/runs/47415142486) | [run 47415306509](https://github.com/mehddii/python-fastapi-app/actions/runs/47415306509) | Vertes, service final sain |
+
+Le state Terraform est bien persistant dans le Secret OpenShift
+`tfstate-default-fastapi-state`. Lors du changement de titre, le plan a indiqué
+`0 to add, 1 to change, 0 to destroy`, puis la ConfigMap et `/openapi.json` ont
+tous deux exposé `api-Mahdi`.
+
+La panne contrôlée a produit `timed out waiting for the condition`, puis
+`deployment.apps/fastapi-deployment rolled back`. La Route a continué de
+répondre sur `/health` pendant l'échec. Le commit suivant a rétabli le CMD
+correct et redéployé deux pods prêts avec le tag immuable `40f18f3`.

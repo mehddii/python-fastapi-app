@@ -109,14 +109,16 @@ jobs:
           test -s "$HOME/.kube/config"
           kubectl config current-context
 
-      - name: Apply Kubernetes manifests
-        run: kubectl apply -n "$NAMESPACE" -f k8s/
-
-      - name: Deploy immutable image
+      - name: Apply Kubernetes manifests with immutable image
+        env:
+          IMAGE: ${{ secrets.DOCKERHUB_USERNAME }}/fastapi-app:${{ needs.docker-build-push.outputs.image_tag }}
         run: |
-          kubectl set image deployment/fastapi-deployment \
-            fastapi=${{ secrets.DOCKERHUB_USERNAME }}/fastapi-app:${{ needs.docker-build-push.outputs.image_tag }} \
-            -n "$NAMESPACE"
+          kubectl apply -n "$NAMESPACE" -f k8s/service.yml -f k8s/route.yml
+          sed "s|image: .*fastapi-app:latest|image: ${IMAGE}|" k8s/deployment.yml \
+            | kubectl apply -n "$NAMESPACE" -f -
+          kubectl annotate deployment/fastapi-deployment \
+            kubernetes.io/change-cause="Deploy ${IMAGE}" \
+            -n "$NAMESPACE" --overwrite
 
       - name: Wait for successful rollout
         run: |
@@ -144,4 +146,6 @@ jobs:
         if: failure()
         run: |
           kubectl rollout undo deployment/fastapi-deployment \
-            -n "$NAMESPACE" || true
+            -n "$NAMESPACE"
+          kubectl rollout status deployment/fastapi-deployment \
+            -n "$NAMESPACE" --timeout=180s
