@@ -1,3 +1,5 @@
 fastapi>=0.116
 uvicorn[standard]>=0.35
 pydantic-settings>=2.10
+# FastAPI 0.165 still calls the pre-1.46 logging-provider signature.
+opentelemetry-api>=1.44,<1.46

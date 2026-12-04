@@ -1,0 +1,97 @@
+name: CI
+
+on:
+  push:
+    branches: [main, feature/tp-cd]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  lint-and-test:
+    name: Lint & Test (Python)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt -r requirements-dev.txt
+
+      - name: Lint with Ruff
+        run: ruff check .
+
+      - name: Run tests
+        run: pytest -v
+
+  docker-build:
+    name: Docker build (no push)
+    needs: [lint-and-test]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: false
+          tags: fastapi-app:ci
+
+  terraform-validate:
+    name: Terraform validate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.9.0
+
+      - name: Validate Terraform when present
+        run: |
+          if [ -d terraform ]; then
+            terraform -chdir=terraform fmt -check
+            terraform -chdir=terraform init -backend=false
+            terraform -chdir=terraform validate
+          else
+            echo "No Terraform configuration yet"
+          fi
+
+  k8s-validate:
+    name: Kubernetes manifests validate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install kubeconform
+        if: ${{ hashFiles('k8s/*.yml') != '' }}
+        run: |
+          curl -sSL https://github.com/yannh/kubeconform/releases/download/v0.7.0/kubeconform-linux-amd64.tar.gz \
+            | tar -xz kubeconform
+          sudo install kubeconform /usr/local/bin/kubeconform
+
+      - name: Validate Kubernetes manifests when present
+        run: |
+          if [ -d k8s ]; then
+            kubeconform -strict -summary -ignore-missing-schemas k8s/
+          else
+            echo "No Kubernetes manifests yet"
+          fi
