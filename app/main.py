@@ -16,3 +16,13 @@ def root():
 @app.get("/health")
 def health():
     return {"ok": True}
+
+
+@app.get("/medicine")
+def medicine():
+    return {
+        "medicines": [
+            {"name": "Paracetamol", "use": "pain and fever"},
+            {"name": "Ibuprofen", "use": "pain and inflammation"},
+        ]
+    }
