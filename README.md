@@ -11,7 +11,7 @@ Fork of a minimal, production‑leaning FastAPI template with testing (coverage)
 - Dockerfile and GitHub Actions CI (Python 3.13)
 
 ## Endpoints
-- `GET /` → `{ "message": "the server is now active" }`
+- `GET /` → `{ "message": "Bonjour de Mahdi - version 2" }`
 - `GET /health` → `{ "ok": true }`
 - `GET /medicine` → example medicine catalogue
 
