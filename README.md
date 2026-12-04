@@ -13,6 +13,7 @@ Fork of a minimal, production‑leaning FastAPI template with testing (coverage)
 ## Endpoints
 - `GET /` → `{ "message": "the server is now active" }`
 - `GET /health` → `{ "ok": true }`
+- `GET /medicine` → example medicine catalogue
 
 ## Quick Start
 ```bash
@@ -47,9 +48,12 @@ docker build -t fastapi-starter .
 docker run -p 8000:8000 fastapi-starter
 ```
 
-## CI
+## CI/CD
 
-GitHub Actions workflow runs linting and tests with coverage on Python 3.13. See `.github/workflows/ci.yml`.
+GitHub Actions validates the Python application, Docker image, Terraform configuration,
+and Kubernetes manifests. After a successful CI run, the CD workflow publishes an
+immutable image, applies the OpenShift configuration, deploys the API, and verifies its
+health. See `.github/workflows/ci.yml` and `.github/workflows/cd.yml`.
 
 ## License
 
