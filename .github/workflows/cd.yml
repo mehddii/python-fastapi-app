@@ -44,3 +44,46 @@ jobs:
           tags: |
             ${{ secrets.DOCKERHUB_USERNAME }}/fastapi-app:${{ steps.meta.outputs.sha_short }}
             ${{ secrets.DOCKERHUB_USERNAME }}/fastapi-app:latest
+
+  terraform-infra:
+    name: Terraform - Infrastructure as Code
+    needs: [docker-build-push]
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      KUBE_NAMESPACE: ${{ vars.OPENSHIFT_NAMESPACE }}
+      TF_VAR_namespace_name: ${{ vars.OPENSHIFT_NAMESPACE }}
+    defaults:
+      run:
+        working-directory: ./terraform
+    steps:
+      - name: Checkout tested commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+
+      - name: Configure cluster access
+        run: |
+          mkdir -p "$HOME/.kube"
+          printf '%s' "${{ secrets.KUBECONFIG_CONTENT }}" > "$HOME/.kube/config"
+          chmod 600 "$HOME/.kube/config"
+          test -s "$HOME/.kube/config"
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.9.0
+
+      - name: Initialize persistent state
+        run: terraform init -input=false
+
+      - name: Check formatting and syntax
+        run: |
+          terraform fmt -check
+          terraform validate
+
+      - name: Plan infrastructure changes
+        run: terraform plan -out=tfplan -input=false
+
+      - name: Apply reviewed plan
+        run: terraform apply -auto-approve -input=false tfplan
